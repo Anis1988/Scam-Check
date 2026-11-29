@@ -1,5 +1,5 @@
 import type { CheckResult, Kind, LinkInfo, PhoneInfo, SenderInfo, Signal } from '../src/lib/types.js';
-import { verdictOf } from '../src/lib/types.js';
+import { DATABASES, verdictOf } from '../src/lib/types.js';
 import { patternSignals } from './patterns.js';
 import { checkLinks, type LinkOptions } from './domains.js';
 import { checkPhonesFull, findPhones } from './phones.js';
@@ -90,7 +90,9 @@ export function defaultSteps(v: CheckResult['verdict']): string[] {
 
 export function summaryOf(v: CheckResult['verdict'], signals: Signal[]): string {
   // "Pretends to be USPS" -> "pretends to be USPS" (names keep their capitals).
-  const lower = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+  // Names stay as they are: "Google lists…", "VirusTotal: …", "OpenPhish lists…".
+  const names = ['Google', ...DATABASES.map((d) => d.name.split(/[ .]/)[0])];
+  const lower = (t: string) => (/^[A-Z][a-z]/.test(t) && !names.some((n) => t.startsWith(n)) ? t[0].toLowerCase() + t.slice(1) : t);
   const bad = [...new Set(signals.filter((s) => s.weight > 0).sort((a, b) => b.weight - a.weight).map((s) => lower(s.title)))].slice(0, 2);
   if (v === 'scam') return `This has strong signs of a scam${bad.length ? `: ${bad.join(' and ')}` : ''}.`;
   if (v === 'suspicious') return `Be careful: ${bad.length ? bad.join(' and ') : 'some things don’t add up'}. Check it another way before doing anything.`;
