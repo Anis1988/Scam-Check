@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api, setCode } from '../lib/api';
 import { getPrefs, setPrefs, type DevicePrefs } from '../lib/history';
 import { deleteAllChecks } from '../lib/batch';
-import { PROVIDERS, modelFor, pickModel, providerOf, type AiMode, type AppSettings, type Effort, type ListEntry } from '../lib/types';
+import { DATABASES, PROVIDERS, modelFor, pickModel, providerOf, type AiMode, type AppSettings, type Effort, type ListEntry } from '../lib/types';
 import { DEFAULT_ZIP, zipState } from '../lib/place';
 import { refreshStatus, setStatusSettings, useStatus, useStatusError } from '../lib/useStatus';
 import { Field, Fold, Rail, Shell, Toggle, openFold, toast, Slide } from '../components/ui';
@@ -107,6 +107,7 @@ export function Settings() {
             ...PROVIDERS.map((p) => [`${p.name} key${p.paid ? '' : ' (free)'}`, st.providers?.[p.id]?.ready, `${p.env}${p.id === 'claude' ? ' in Vercel' : ' (optional)'}`] as const),
             ['Storage', st.store, 'Upstash Redis (Vercel → Storage)'],
             ['Google Safe Browsing key', st.safeBrowsing, 'GOOGLE_SAFE_BROWSING_KEY (optional, free)'],
+            ['Safety databases', true, `${DATABASES.filter((d) => st.databases?.[d.id]).length} of ${DATABASES.length} on (Settings → Free checks)`],
             ['Free checks', true, 'Always on'],
           ].map(([name, ok, hint]) => (
             <li key={String(name)} className="flex gap-2">
@@ -239,6 +240,20 @@ export function Settings() {
             <Field label="How new a website is" hint="Brand-new websites are a strong scam sign. Turn off for slightly faster checks.">
               <Toggle on={cfg.checks.websiteAge} label="How new a website is" onChange={(v) => set('checks', { websiteAge: v })} />
             </Field>
+            <Field label="🛡️ Safety databases" hint="Lists of known scam links, websites, numbers and email addresses. Free checks (never the AI): links are only looked up, never opened. Each one needs its own free key in Vercel, except the first two.">
+              <Toggle on={cfg.checks.databases !== false} label="Safety databases" onChange={(v) => set('checks', { databases: v })} />
+            </Field>
+            <ul className="space-y-1.5 text-sm" aria-label="Safety databases set up">
+              {DATABASES.map((d) => {
+                const ok = !!st?.databases?.[d.id];
+                return (
+                  <li key={d.id} className="flex gap-2">
+                    <span className={ok ? 'text-emerald-600' : 'text-stone-400'} aria-hidden="true">{ok ? '●' : '○'}</span>
+                    <span className="min-w-0"><span className="font-semibold text-stone-800">{d.name}</span><span className="block break-words text-xs text-stone-500">{ok ? 'On' : 'Not set'} · {d.checks}{d.env.length ? ` · ${d.env.join(' + ')}${d.keyless ? ' (optional)' : ''}` : ' · no key needed'}</span></span>
+                  </li>
+                );
+              })}
+            </ul>
             <Field label="Remember results" hint="The same message checked again is answered at once and free (no AI credit).">
               <select className="input" value={cfg.checks.rememberDays} onChange={(e) => set('checks', { rememberDays: Number(e.target.value) })} aria-label="Remember results">
                 {[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d === 1 ? '1 day' : `${d} days`}</option>)}

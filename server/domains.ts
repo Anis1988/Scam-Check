@@ -1,9 +1,10 @@
 import { parse } from 'tldts';
 import type { LinkInfo, Signal } from '../src/lib/types.js';
+import { linkReputation, type Finding } from './reputation.js';
 
 /**
  * Domain reputation, free: lookalike brand names, risky endings, link shorteners, how new the domain is (RDAP),
- * and Google Safe Browsing when GOOGLE_SAFE_BROWSING_KEY is set (free key).
+ * Google Safe Browsing when GOOGLE_SAFE_BROWSING_KEY is set (free key), and the 🛡️ safety databases (reputation.ts).
  */
 
 /** Brands scammers copy most, with their real domains (any subdomain of these is real). */
@@ -114,7 +115,7 @@ const ago = (d: Date) => {
 };
 
 /** Checks up to 6 links: returns one line per link and the signals they add. */
-export interface LinkOptions { safeBrowsing?: boolean; websiteAge?: boolean } // both on unless turned off in Settings
+export interface LinkOptions { safeBrowsing?: boolean; websiteAge?: boolean; databases?: boolean } // all on unless turned off in Settings
 export async function checkLinks(urls: string[], opts: LinkOptions = {}): Promise<{ links: LinkInfo[]; signals: Signal[] }> {
   const list = [...new Set(urls)].slice(0, 6);
   const parsed = list.map((url) => {
@@ -126,9 +127,11 @@ export async function checkLinks(urls: string[], opts: LinkOptions = {}): Promis
     }
   }).filter((x): x is { url: string; host: string } => !!x && !!x.host);
   const regs = [...new Set(parsed.map((p) => parse(p.host).domain).filter((d): d is string => !!d))];
-  const [bad, ages] = await Promise.all([
+  const known = (host: string) => !!officialBrand(host) || SHORTENERS.has(host) || SHORTENERS.has(parse(host).domain ?? host);
+  const [bad, ages, rep] = await Promise.all([
     opts.safeBrowsing === false ? new Set<string>() : safeBrowsing(parsed.map((p) => p.url)),
     Promise.all((opts.websiteAge === false ? [] : regs.slice(0, 5)).map(async (d) => [d, await registeredAt(d)] as const)).then((x) => new Map(x)),
+    opts.databases === false ? new Map<string, Finding[]>() : linkReputation(parsed.map((p) => ({ ...p, reg: parse(p.host).domain ?? p.host, known: known(p.host) }))).catch(() => new Map<string, Finding[]>()),
   ]);
   const links: LinkInfo[] = [];
   const signals: Signal[] = [];
@@ -146,6 +149,7 @@ export async function checkLinks(urls: string[], opts: LinkOptions = {}): Promis
       if (s.level === 'bad' || (s.level === 'warn' && level !== 'bad')) level = s.level;
     };
     if (bad.has(p.url)) add({ level: 'bad', weight: 60, hard: true, title: `Google lists ${reg} as dangerous`, detail: 'Google Safe Browsing has this link on its list of phishing or malware sites.' });
+    for (const f of rep.get(p.host) ?? []) add(f); // 🛡️ safety databases
     if (info.isIp) add({ level: 'bad', weight: 25, title: 'Link is a bare number address', detail: `${p.host}: real companies use a name, not numbers.` });
     if (p.host.includes('xn--')) add({ level: 'bad', weight: 25, title: 'Disguised letters in the link', detail: 'It uses look-alike letters from other alphabets to imitate a real name.' });
     const fake = lookalikeOf(p.host);

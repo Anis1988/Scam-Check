@@ -18,7 +18,7 @@ const Body = z.object({
     freeModels: z.object({ groq: z.string().trim().min(2).max(120), openrouter: z.string().trim().min(2).max(120) }),
     freeDailyLimit: z.number().int().min(0).max(1000),
   }),
-  checks: z.object({ safeBrowsing: z.boolean(), websiteAge: z.boolean(), rememberDays: z.number().int().min(1).max(30) }),
+  checks: z.object({ safeBrowsing: z.boolean(), websiteAge: z.boolean(), rememberDays: z.number().int().min(1).max(30), databases: z.boolean().default(true) }),
   pictures: z.object({ maxSize: z.number().int().min(800).max(2400), maxBatch: z.number().int().min(1).max(10) }),
   saving: z.object({ keepOriginal: z.boolean() }),
   bills: z.object({ track: z.boolean() }),

@@ -1,6 +1,7 @@
 import { corsFor, guard, json, summaryGuard } from '../server/guard.js';
 import { SUMMARY_ORIGIN, buildSummary } from '../server/summary.js';
 import { aiName, ready } from '../server/ai.js';
+import { databasesReady } from '../server/reputation.js';
 import { aiLimit, aiUsed, getSettings, storeReady } from '../server/store.js';
 import { PROVIDERS, type Provider } from '../src/lib/types.js';
 
@@ -31,6 +32,6 @@ export async function GET(req: Request): Promise<Response> {
   const main = providers[settings.ai.provider];
   return json({
     ai: main.ready, store: storeReady(), model: aiName(settings.ai.provider, settings.ai), used: main.used, limit: main.limit,
-    providers, claude: providers.claude, gemini: providers.gemini, safeBrowsing: !!process.env.GOOGLE_SAFE_BROWSING_KEY, settings,
+    providers, claude: providers.claude, gemini: providers.gemini, safeBrowsing: !!process.env.GOOGLE_SAFE_BROWSING_KEY, databases: databasesReady(), settings,
   });
 }

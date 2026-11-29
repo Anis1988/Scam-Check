@@ -2,6 +2,7 @@ import PostalMime from 'postal-mime';
 import { parse } from 'tldts';
 import type { SenderInfo, Signal } from '../src/lib/types.js';
 import { BRANDS, isFreeMail, lookalikeOf, officialBrand } from './domains.js';
+import { publicIp } from './reputation.js';
 
 /**
  * A full email (.eml file, or pasted with its headers): the hidden sender details tell a lot —
@@ -9,7 +10,7 @@ import { BRANDS, isFreeMail, lookalikeOf, officialBrand } from './domains.js';
  */
 export const looksLikeRawEmail = (s: string) => /^(received|return-path|from|delivered-to|message-id|mime-version|dkim-signature|authentication-results):/im.test(s.slice(0, 4000)) && /\n\s*\n/.test(s);
 
-export interface ParsedEmail { sender: SenderInfo; text: string; links: { href: string; label: string }[]; signals: Signal[] }
+export interface ParsedEmail { sender: SenderInfo; text: string; links: { href: string; label: string }[]; signals: Signal[]; ip?: string } // ip = the computer that sent it
 
 const domainOf = (addr?: string) => (addr?.split('@')[1] ?? '').toLowerCase().replace(/>$/, '');
 
@@ -50,5 +51,12 @@ export async function parseEmail(raw: string): Promise<ParsedEmail> {
       break;
     }
   }
-  return { sender: { name: from?.name || undefined, address: from?.address, replyTo, subject: m.subject, auth: auth || undefined }, text, links, signals };
+  // The computer that sent it: X-Originating-IP, else the first public address in the oldest "Received" lines.
+  const dotted = (v: string, re: RegExp) => [...v.matchAll(re)].map((x) => x[1]).filter((ip) => ip.split('.').every((n) => Number(n) <= 255));
+  const ips = [
+    ...m.headers.filter((h) => h.key === 'x-originating-ip' || h.key === 'x-sender-ip').flatMap((h) => dotted(h.value, /\b(\d{1,3}(?:\.\d{1,3}){3})\b/g)),
+    ...m.headers.filter((h) => h.key === 'received').reverse().flatMap((h) => dotted(h.value, /[[(](\d{1,3}(?:\.\d{1,3}){3})[\])]/g)), // "from x (x [1.2.3.4])"
+  ];
+  const ip = ips.find(publicIp);
+  return { ip, sender: { name: from?.name || undefined, address: from?.address, replyTo, subject: m.subject, auth: auth || undefined }, text, links, signals };
 }

@@ -28,6 +28,19 @@ const SAFE: CheckResult = {
   whatToDo: [],
 };
 
+// A made-up quick look-up for the 🛡️ safety databases example.
+const DB_EXAMPLE: CheckResult = {
+  id: 'example-db', kind: 'text', verdict: 'suspicious', score: 48, ai: 'off', checkedAt: at, preview: 'parcel-help.example', title: 'parcel-help.example',
+  summary: 'Be careful: VirusTotal: security companies flag parcel-help.example. Check it another way before doing anything.',
+  signals: [
+    { source: 'link', level: 'bad', weight: 30, title: 'VirusTotal: security companies flag parcel-help.example', detail: '7 of 94 security companies on VirusTotal list parcel-help.example as malicious or phishing.' },
+    { source: 'link', level: 'warn', weight: 10, title: 'parcel-help.example is only 2 months old', detail: 'A young website: be careful.' },
+  ],
+  links: [{ url: 'parcel-help.example', domain: 'parcel-help.example', level: 'bad', note: 'VirusTotal: security companies flag parcel-help.example · parcel-help.example is only 2 months old', age: 'registered 2 months ago' }],
+  phones: [],
+  whatToDo: ['Don’t use the links or phone numbers in the message.', 'Check it yourself: open the company’s app or type its website.'],
+};
+
 // A made-up voicemail for the 🎙️ example.
 const VOICEMAIL: CheckResult = {
   id: 'example-vm', kind: 'voicemail', verdict: 'scam', score: 94, ai: 'done', aiBy: 'Gemini Flash (free)', checkedAt: at, preview: 'Voicemail', title: 'Fake IRS call',
@@ -124,7 +137,7 @@ const COMPANY: CompanyInfo = {
 };
 
 const SECTIONS = [
-  ['how', 'How it works'], ['tabs', '🗂️ The tabs'], ['camera', '📷 Camera & live QR scan'], ['many', '📥 Drag & drop, several at once'], ['voicemail', '🎙️ Voicemails and calls'], ['docs', '📄 Documents'], ['seo', '🌐 Website SEO'], ['news', '📰 Scams going around'], ['video', '🎬 Video: is it true?'], ['company', '🏢 Look up a company'], ['lookup', '⚡ Quick look-up'], ['place', '📍 Your area'], ['qr', '🔳 QR codes'], ['checks', 'What it checks'], ['summary', '📋 Summary of safe ones'],
+  ['how', 'How it works'], ['tabs', '🗂️ The tabs'], ['camera', '📷 Camera & live QR scan'], ['many', '📥 Drag & drop, several at once'], ['voicemail', '🎙️ Voicemails and calls'], ['docs', '📄 Documents'], ['seo', '🌐 Website SEO'], ['news', '📰 Scams going around'], ['video', '🎬 Video: is it true?'], ['company', '🏢 Look up a company'], ['lookup', '⚡ Quick look-up'], ['place', '📍 Your area'], ['qr', '🔳 QR codes'], ['checks', 'What it checks'], ['databases', '🛡️ Safety databases'], ['summary', '📋 Summary of safe ones'],
   ['saving', '⭐ Saving and names'], ['billtrack', '📅 Bills'], ['lists', '✅ Trusted & 🚫 Blocked'], ['cleanup', '🧹 Automatic clean-up'], ['whichai', '🤖 Which AI'], ['search', '🔎 Search History'], ['recheck', '↻ Re-check'], ['failed', '⚠️ When an AI fails'], ['look', '🌙 Dark mode'], ['feel', '✨ Look and feel'], ['sync', '🔄 Same on phone & computer'], ['myapps', '📊 On your “My apps” page'], ['tidy', '📂 Fold & 🗑 delete'], ['settings', '⚙️ Settings'], ['bills', 'Bills and screenshots'],
   ['share', 'Share from your phone'], ['iphone', '🍏 iPhone'], ['scam', 'If it’s a scam'], ['privacy', 'Privacy and cost'],
 ] as const;
@@ -375,8 +388,8 @@ export function Guide() {
 
       <Section id="checks">
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>🔎 <b>Known scam patterns</b> (free): gift cards, crypto, Zelle/wire requests, "verify your account", threats, prizes, package and toll texts, utility shut-offs, fake subscriptions, tech support, fake jobs, investment promises, "keep it secret"…</li>
-          <li>🌐 <b>Links and websites</b> (free): a site pretending to be a company (paypa1-login.com is not PayPal), how new the website is (brand-new sites are a big warning), shortened links, unusual endings like .top or .xyz, and Google’s list of dangerous sites if you turned it on. Links are only looked up, never opened.</li>
+          <li>🔎 <b>Known scam patterns</b> (free): gift cards, crypto, Zelle/wire requests, "verify your account", someone asking for the code you were sent, threats, prizes, package and toll texts, utility shut-offs, fake subscriptions and "call to cancel", tech support, fake jobs and "paid to like videos", investment promises, inheritances from strangers, "I recorded you" blackmail, a family member with a "new number", "keep it secret"…</li>
+          <li>🌐 <b>Links and websites</b> (free): a site pretending to be a company (paypa1-login.com is not PayPal), how new the website is (brand-new sites are a big warning), shortened links, unusual endings like .top or .xyz, Google’s list of dangerous sites if you turned it on, and the 🛡️ safety databases below. Links are only looked up, never opened.</li>
           <li>📞 <b>Phone numbers</b> (free): country, mobile / landline / internet (VoIP) / premium-rate, and Caribbean numbers that look American but cost a lot to call back ("one-ring" scam).</li>
           <li>✉️ <b>Who sent the email</b> (free): the real sender address, a different reply address, a link that shows one website but opens another, and whether the email passed the sender checks. Best with the .eml file (in Gmail: ⋮ → Download message; in Outlook: Save as).</li>
           <li>🤖 <b>AI analysis</b> (paid, 5 a day to start, you choose in Settings): reads photos and PDFs by itself. For texts and emails it only runs when <b>you</b> tap the button below a result where the free checks weren’t sure, so most checks cost nothing. The Check screen shows how many AI checks are left today.</li>
@@ -388,6 +401,18 @@ export function Guide() {
         </div>
         <p className="text-xs text-stone-500">Example of a safe one (made up):</p>
         <ResultCard r={SAFE} example />
+      </Section>
+
+      <Section id="databases">
+        <p>Besides its own checks, the app looks things up in <b>safety databases</b>: lists other people and security companies keep of known scam links, websites, phone numbers and email addresses. It’s free, never uses the AI, and links are only looked up, never opened.</p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li><b>Links and websites:</b> OpenPhish and Spamhaus (no key needed), VirusTotal, urlscan.io, PhishTank and IPQualityScore.</li>
+          <li><b>Phone numbers:</b> IPQualityScore (reported for scams), Twilio Lookup or Numverify (mobile, landline or an app number, and the phone company).</li>
+          <li><b>Emails:</b> the sender’s address (IPQualityScore: throwaway or linked to fraud) and the computer that sent it (AbuseIPDB).</li>
+        </ul>
+        <p>Each one needs its own free key in Vercel (except the first two). ⚙️ Settings → 🔎 Free checks shows which are on, and has a switch to turn them all off. If a database is slow or down, it’s simply skipped: you always get an answer. What they find shows under <b>Why</b>, next to the link, number or sender it’s about:</p>
+        <p className="text-xs text-stone-500">Example (made up):</p>
+        <ResultCard r={DB_EXAMPLE} example />
       </Section>
 
       <Section id="summary">

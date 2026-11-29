@@ -161,6 +161,7 @@ export interface AppSettings {
     safeBrowsing: boolean; // Google's list of dangerous sites (needs GOOGLE_SAFE_BROWSING_KEY)
     websiteAge: boolean; // how new a website is
     rememberDays: number; // the same message is answered again for free for this many days
+    databases: boolean; // 🛡️ the extra safety databases (DATABASES below): free checks, never the AI
   };
   pictures: { maxSize: number; maxBatch: number }; // picture size sent to the AI (px), pictures at once
   saving: { keepOriginal: boolean }; // "Keep the original" ticked by default
@@ -170,13 +171,30 @@ export interface AppSettings {
 }
 export const DEFAULT_SETTINGS: AppSettings = {
   ai: { mode: 'ask', model: 'claude-opus-5-5', dailyLimit: 5, unlimited: false, effort: 'low', summaries: true, provider: 'claude', geminiModel: 'gemini-flash-latest', geminiDailyLimit: 50, privateToClaude: false, freeModels: { groq: 'meta-llama/llama-4-maverick-17b-128e-instruct', openrouter: 'meta-llama/llama-4-maverick:free' }, freeDailyLimit: 50 },
-  checks: { safeBrowsing: true, websiteAge: true, rememberDays: 7 },
+  checks: { safeBrowsing: true, websiteAge: true, rememberDays: 7, databases: true },
   pictures: { maxSize: 1400, maxBatch: 10 },
   saving: { keepOriginal: true },
   bills: { track: true },
   cleanup: { enabled: false, days: 90, what: 'files' },
   place: { zip: '45245' },
 };
+
+/**
+ * 🛡️ Safety databases: lists of known scam links, websites, numbers and addresses (Settings → Free checks).
+ * Free checks only, never the AI: links are only looked up, never opened. Each one with `env` needs its own key in
+ * Vercel and is skipped without it; `keyless` ones work without a key (a key only helps).
+ */
+export const DATABASES: { id: string; name: string; env: string[]; keyless?: boolean; checks: string }[] = [
+  { id: 'openphish', name: 'OpenPhish', env: [], keyless: true, checks: 'links on a public list of phishing pages' },
+  { id: 'spamhaus', name: 'Spamhaus', env: ['SPAMHAUS_DQS_KEY'], keyless: true, checks: 'websites used for spam, phishing or malware' },
+  { id: 'virustotal', name: 'VirusTotal', env: ['VIRUSTOTAL_API_KEY'], checks: 'links and websites, as rated by about 90 security companies' },
+  { id: 'urlscan', name: 'urlscan.io', env: ['URLSCAN_API_KEY'], checks: 'websites other people already found to be malicious' },
+  { id: 'phishtank', name: 'PhishTank', env: ['PHISHTANK_APP_KEY'], checks: 'links reported as phishing' },
+  { id: 'ipqs', name: 'IPQualityScore', env: ['IPQS_API_KEY'], checks: 'websites, email addresses and phone numbers linked to fraud' },
+  { id: 'abuseipdb', name: 'AbuseIPDB', env: ['ABUSEIPDB_API_KEY'], checks: 'number addresses (IP) in links and the computer that sent an email' },
+  { id: 'numverify', name: 'Numverify', env: ['NUMVERIFY_API_KEY'], checks: 'phone numbers: mobile or landline, and the phone company' },
+  { id: 'twilio', name: 'Twilio Lookup', env: ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN'], checks: 'phone numbers: a real line or an app (internet) number (about 1 cent a number)' },
+];
 
 /** "$1,234.50" */
 export const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });

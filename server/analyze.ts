@@ -2,7 +2,8 @@ import type { CheckResult, Kind, LinkInfo, PhoneInfo, SenderInfo, Signal } from 
 import { verdictOf } from '../src/lib/types.js';
 import { patternSignals } from './patterns.js';
 import { checkLinks, type LinkOptions } from './domains.js';
-import { checkPhones, findPhones } from './phones.js';
+import { checkPhonesFull, findPhones } from './phones.js';
+import { senderReputation } from './reputation.js';
 import { looksLikeRawEmail, parseEmail } from './email.js';
 
 /** Links written in a text: full addresses, and bare ones like "usps-redelivery.top/abc". */
@@ -24,6 +25,7 @@ export interface FreeResult { text: string; signals: Signal[]; links: LinkInfo[]
 export async function freeChecks(raw: string, opts: { from?: string; links?: string[]; phones?: string[]; check?: LinkOptions; zip?: string } = {}): Promise<FreeResult> {
   let text = raw;
   let sender: SenderInfo | undefined;
+  let senderIp: string | undefined;
   const signals: Signal[] = [];
   let links: string[] = [...(opts.links ?? [])];
   let shownOnly = new Set<string>();
@@ -32,6 +34,7 @@ export async function freeChecks(raw: string, opts: { from?: string; links?: str
     if (e) {
       text = `${e.sender.subject ?? ''}\n${e.text}`;
       sender = e.sender;
+      senderIp = e.ip;
       signals.push(...e.signals);
       links.push(...e.links.map((l) => l.href));
       // The words of a link ("www.paypal.com") are not where it goes: only its real address is checked.
@@ -40,8 +43,14 @@ export async function freeChecks(raw: string, opts: { from?: string; links?: str
   }
   links = [...links, ...findLinks(text).filter((u) => ![...shownOnly].some((label) => label.includes(u.toLowerCase().replace(/^https?:\/\//, ''))))];
   signals.push(...patternSignals(text));
-  const [l, p] = await Promise.all([checkLinks(links, opts.check), Promise.resolve(checkPhones(findPhones(text, [...(opts.from ? [opts.from] : []), ...(opts.phones ?? [])]), opts.zip))]);
-  signals.push(...l.signals, ...p.signals);
+  const dbs = opts.check?.databases !== false;
+  const [l, p, s] = await Promise.all([
+    checkLinks(links, opts.check),
+    checkPhonesFull(findPhones(text, [...(opts.from ? [opts.from] : []), ...(opts.phones ?? [])]), opts.zip, { databases: dbs }),
+    // 🛡️ The sender's address and the computer that sent the email (safety databases, when set up).
+    sender && dbs ? senderReputation({ address: sender.address, replyTo: sender.replyTo, ip: senderIp }).catch(() => []) : Promise.resolve([]),
+  ]);
+  signals.push(...l.signals, ...p.signals, ...s.map((x) => ({ source: 'sender' as const, ...x })));
   return { text, signals, links: l.links, phones: p.phones, sender };
 }
 

@@ -1,6 +1,7 @@
 import { findPhoneNumbersInText, parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import type { PhoneInfo, Signal } from '../src/lib/types.js';
 import { areaState, zipState } from '../src/lib/place.js';
+import { phoneReputation, type PhoneFacts } from './reputation.js';
 
 /**
  * Phone lookup, free (Google's phone number rules, built in): country, type (mobile, landline, internet/VoIP,
@@ -22,8 +23,11 @@ export function findPhones(text: string, extra: string[] = []): string[] {
   return [...new Set([...typed, ...found])].slice(0, 6);
 }
 
-/** zip = 📍 your ZIP code: each number also says if it is from your state (a note only, never a warning). */
-export function checkPhones(numbers: string[], zip?: string): { phones: PhoneInfo[]; signals: Signal[] } {
+/**
+ * zip = 📍 your ZIP code: each number also says if it is from your state (a note only, never a warning).
+ * rep = what the 🛡️ safety databases said about each number (checkPhonesFull), by its +1… form.
+ */
+export function checkPhones(numbers: string[], zip?: string, rep?: Map<string, PhoneFacts>): { phones: PhoneInfo[]; signals: Signal[] } {
   const home = zip ? zipState(zip) : null;
   const phones: PhoneInfo[] = [];
   const signals: Signal[] = [];
@@ -45,10 +49,22 @@ export function checkPhones(numbers: string[], zip?: string): { phones: PhoneInf
     else if (p.country && p.country !== 'US' && p.country !== 'CA') add({ level: 'warn', weight: 8, title: `${shown} is a foreign number (${p.country})`, detail: 'Check: would this company really contact you from abroad?' });
     if (type === 'PREMIUM_RATE') add({ level: 'bad', weight: 25, title: `${shown} is a premium-rate number`, detail: 'Calling it can cost a lot per minute.' });
     if (type === 'VOIP') add({ level: 'warn', weight: 6, title: `${shown} is an internet (VoIP) number`, detail: 'Anyone can get one in minutes, so it is often used by scammers.' });
+    const r = rep?.get(p.number);
+    if (r?.reported) add({ level: 'bad', weight: 32, title: `${shown} is reported for scams or spam`, detail: r.reported });
+    else if (r?.risky) add({ level: 'warn', weight: 10, title: `${shown} has a high fraud score`, detail: r.risky });
+    const voip = `${shown} is an internet (VoIP) number`;
+    if (r?.voip && !notes.includes(voip)) add({ level: 'warn', weight: 6, title: voip, detail: `An app number (${r.voip}): anyone can get one in minutes, so it is often used by scammers.` });
     if (type === 'TOLL_FREE' && !notes.length) notes.push('Toll-free: check it matches the number on the company’s real website or your card');
     const st = p.country === 'US' && type !== 'TOLL_FREE' ? areaState(area) : null;
     const where = st && home ? (st === home ? `Local (${st})` : `From ${st}, not your state`) : st ?? '';
-    phones.push({ number: shown, level, note: [notes.join(' · '), where].filter(Boolean).join(' · ') || [p.country, type ? TYPE[type] ?? type.toLowerCase() : ''].filter(Boolean).join(' · ') || 'Nothing known against it' });
+    phones.push({ number: shown, level, note: [notes.join(' · '), where, r?.line ?? ''].filter(Boolean).join(' · ') || [p.country, type ? TYPE[type] ?? type.toLowerCase() : ''].filter(Boolean).join(' · ') || 'Nothing known against it' });
   }
   return { phones, signals };
+}
+
+/** checkPhones plus the 🛡️ safety databases (Settings → Free checks), when their keys are set. Never fails. */
+export async function checkPhonesFull(numbers: string[], zip?: string, opts: { databases?: boolean } = {}): Promise<{ phones: PhoneInfo[]; signals: Signal[] }> {
+  const e164 = numbers.map((n) => parsePhoneNumberFromString(n, 'US')).filter((p) => p?.isValid()).map((p) => p!.number as string);
+  const rep = opts.databases === false || !e164.length ? undefined : await phoneReputation(e164).catch(() => undefined);
+  return checkPhones(numbers, zip, rep);
 }
