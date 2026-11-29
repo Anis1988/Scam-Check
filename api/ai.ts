@@ -66,7 +66,7 @@ async function work(b: z.infer<typeof AiBody>, id: string, text: string, cached:
     try {
       const a = await askAi({ kind: b.kind, text: text || undefined, file: b.file, from: b.from, signals: free.signals, zip: cfg.place.zip }, cfg.ai, prov);
       // A picture or PDF: the free checks also run on what the AI read in it (its links and phone numbers too).
-      const all = text ? free : await freeChecks(a.readText, { from: b.from, links: a.links, phones: a.phones, check: cfg.checks });
+      const all = text ? free : await freeChecks(a.readText, { from: b.from, links: a.links, phones: a.phones, check: cfg.checks, zip: cfg.place.zip });
       result = { ...mergeAi(base, all, a, cfg.ai.summaries), aiBy: a.by, aiNote: a.note };
       // 📅 Bills: a safe bill is listed, and compared with the same company's last one.
       if (result.bill && cfg.bills.track) result.billCompare = await recordBill(result).catch(() => undefined);
