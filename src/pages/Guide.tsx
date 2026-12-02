@@ -4,7 +4,8 @@ import { SavedCard } from '../components/SavedCard';
 import { BillRow } from './Bills';
 import { RecheckBar } from '../components/Recheck';
 import { Empty, Fold, FoldBody, Rail, ScoreRing, Shell, Skeleton, Slide, VerdictChip } from '../components/ui';
-import type { Bill, CheckResult, CompanyInfo, DocResult, SavedItem, ScamNews, Verdict, VideoResult } from '../lib/types';
+import type { Bill, CheckResult, CompanyInfo, DocResult, KeyState, SavedItem, ScamNews, Verdict, VideoResult } from '../lib/types';
+import { KeyRows } from './Settings';
 import { DocCard } from './Docs';
 import { NewsList } from '../components/ScamNews';
 import { VideoCard } from './Video';
@@ -136,9 +137,17 @@ const COMPANY: CompanyInfo = {
   sources: [{ title: 'duke-energy.com', url: 'https://www.duke-energy.com' }], aiBy: 'Gemini Flash (free)', checkedAt: at,
 };
 
+// A made-up 🗝️ Keys on the server list (the buttons do nothing here).
+const KEYS_EXAMPLE: KeyState[] = [
+  { name: 'Access code', env: ['APP_ACCESS_TOKEN'], for: '🔐 The password you type once in the app: every request needs it', url: '', set: true },
+  { name: 'Claude (paid)', env: ['ANTHROPIC_API_KEY'], for: '🤖 Claude reads pictures, PDFs and unclear messages (paid, a few cents a check). The AI picked in Settings', url: '', set: false },
+  { name: 'Gemini (free)', env: ['GEMINI_API_KEY'], for: '🤖 Gemini, free within Google’s daily allowance; also listens to voicemails and watches videos', url: '', set: true, optional: true },
+  { name: 'VirusTotal', env: ['VIRUSTOTAL_API_KEY'], for: '🛡️ Safety database: links and websites, as rated by about 90 security companies', url: '', set: false, optional: true },
+];
+
 const SECTIONS = [
   ['how', 'How it works'], ['tabs', '🗂️ The tabs'], ['camera', '📷 Camera & live QR scan'], ['many', '📥 Drag & drop, several at once'], ['voicemail', '🎙️ Voicemails and calls'], ['docs', '📄 Documents'], ['seo', '🌐 Website SEO'], ['news', '📰 Scams going around'], ['video', '🎬 Video: is it true?'], ['company', '🏢 Look up a company'], ['lookup', '⚡ Quick look-up'], ['place', '📍 Your area'], ['qr', '🔳 QR codes'], ['checks', 'What it checks'], ['databases', '🛡️ Safety databases'], ['summary', '📋 Summary of safe ones'],
-  ['saving', '⭐ Saving and names'], ['billtrack', '📅 Bills'], ['lists', '✅ Trusted & 🚫 Blocked'], ['cleanup', '🧹 Automatic clean-up'], ['whichai', '🤖 Which AI'], ['search', '🔎 Search History'], ['recheck', '↻ Re-check'], ['failed', '⚠️ When an AI fails'], ['look', '🌙 Dark mode'], ['feel', '✨ Look and feel'], ['sync', '🔄 Same on phone & computer'], ['myapps', '📊 On your “My apps” page'], ['tidy', '📂 Fold & 🗑 delete'], ['settings', '⚙️ Settings'], ['bills', 'Bills and screenshots'],
+  ['saving', '⭐ Saving and names'], ['billtrack', '📅 Bills'], ['lists', '✅ Trusted & 🚫 Blocked'], ['cleanup', '🧹 Automatic clean-up'], ['whichai', '🤖 Which AI'], ['search', '🔎 Search History'], ['recheck', '↻ Re-check'], ['failed', '⚠️ When an AI fails'], ['look', '🌙 Dark mode'], ['feel', '✨ Look and feel'], ['sync', '🔄 Same on phone & computer'], ['myapps', '📊 On your “My apps” page'], ['tidy', '📂 Fold & 🗑 delete'], ['settings', '⚙️ Settings'], ['keys', '🗝️ Keys on the server'], ['bills', 'Bills and screenshots'],
   ['share', 'Share from your phone'], ['iphone', '🍏 iPhone'], ['scam', 'If it’s a scam'], ['privacy', 'Privacy and cost'],
 ] as const;
 type Id = (typeof SECTIONS)[number][0];
@@ -410,7 +419,7 @@ export function Guide() {
           <li><b>Phone numbers:</b> IPQualityScore (reported for scams), Twilio Lookup or Numverify (mobile, landline or an app number, and the phone company).</li>
           <li><b>Emails:</b> the sender’s address (IPQualityScore: throwaway or linked to fraud) and the computer that sent it (AbuseIPDB).</li>
         </ul>
-        <p>Each one needs its own free key in Vercel (except the first two). ⚙️ Settings → 🔎 Free checks shows which are on, and has a switch to turn them all off. If a database is slow or down, it’s simply skipped: you always get an answer. What they find shows under <b>Why</b>, next to the link, number or sender it’s about:</p>
+        <p>Each one needs its own free key in Vercel (except the first two). ⚙️ Settings → 🔎 Free checks shows which are on, and has a switch to turn them all off; ⚙️ Settings → 🗝️ Keys on the server says where to get each key. If a database is slow or down, it’s simply skipped: you always get an answer. What they find shows under <b>Why</b>, next to the link, number or sender it’s about:</p>
         <p className="text-xs text-stone-500">Example (made up):</p>
         <ResultCard r={DB_EXAMPLE} example />
       </Section>
@@ -564,9 +573,22 @@ export function Guide() {
           <li><b>🔎 Free checks:</b> Google’s list of dangerous sites, how new a website is, and how many days a result is remembered (checking it again is then free).</li>
           <li><b>📷 Pictures:</b> picture size (Small is cheaper, Sharp reads tiny text better) and how many at once.</li>
           <li><b>⭐ Saving & clean-up:</b> keep the original by default, and the automatic clean-up.</li>
+          <li><b>🗝️ Keys on the server:</b> which keys are added in Vercel, what each one is for, and where to get it.</li>
           <li><b>📱 This device:</b> ☀️ light or 🌙 dark look, bigger text, forget the access code.</li>
         </ul>
         <p>The secret keys (the AI key, storage, access code) stay in Vercel and are never shown. The Vercel variables <code>AI_MODEL</code> and <code>AI_DAILY_LIMIT</code> are only the starting values: what you pick in Settings wins. <b>↺ Starting values</b> puts everything back.</p>
+      </Section>
+
+      <Section id="keys">
+        <p>The app’s keys (the AI keys, the storage, the safety databases…) are kept in Vercel, never in the app. <b>⚙️ Settings → 🗝️ Keys on the server</b> lists every one of them, so you can see at a glance what is missing:</p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li><b>✓ Set up:</b> the key is there and in use.</li>
+          <li><b>○ Missing:</b> a key the app needs (the access code, the storage, and the AI you picked in Settings). Add it first.</li>
+          <li><b>○ Optional:</b> the app works without it; adding it turns on something extra (another AI, a safety database…).</li>
+        </ul>
+        <p>Each row says what the key is for and its name in grey, and has a <b>Get key</b> button to the place that gives it out. Then in Vercel: your project → <b>Settings → Environment Variables</b> → add that name with your key → Save, and <b>Redeploy</b>. The keys themselves are never shown in the app, only whether they are there.</p>
+        <p className="text-xs text-stone-500">Example (made up, the buttons do nothing here):</p>
+        <div className="card"><KeyRows keys={KEYS_EXAMPLE} example /></div>
       </Section>
 
       <Section id="bills">

@@ -1,4 +1,4 @@
-import type { AiMode, AppSettings, Bill, CheckResult, CompanyInfo, Kind, ListEntry, ModelChoice, Provider, SavedItem, VideoResult, DocResult, ScamNews } from './types';
+import type { AiMode, AppSettings, Bill, CheckResult, CompanyInfo, Kind, KeyState, ListEntry, ModelChoice, Provider, SavedItem, VideoResult, DocResult, ScamNews } from './types';
 
 const CODE_KEY = 'sc.accessCode';
 export const getCode = (): string => { try { return localStorage.getItem(CODE_KEY) ?? ''; } catch { return ''; } };
@@ -36,7 +36,7 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
 /** limit null = unlimited. */
 export interface AiUse { ready: boolean; used: number; limit: number | null }
 /** ai / model / used / limit: the AI chosen in Settings (Claude or Gemini). */
-export interface Status { ai: boolean; store: boolean; model: string; used: number; limit: number | null; providers: Record<Provider, AiUse>; claude: AiUse; gemini: AiUse; safeBrowsing: boolean; databases?: Record<string, boolean>; settings: AppSettings }
+export interface Status { ai: boolean; store: boolean; model: string; used: number; limit: number | null; providers: Record<Provider, AiUse>; claude: AiUse; gemini: AiUse; safeBrowsing: boolean; databases?: Record<string, boolean>; keys?: KeyState[]; settings: AppSettings }
 export interface Upload { mime: string; data: string; name: string; preview?: string }
 
 export interface CheckInput { kind: Kind; text?: string; from?: string; file?: Upload; aiMode: AiMode }

@@ -2,12 +2,14 @@ import { corsFor, guard, json, summaryGuard } from '../server/guard.js';
 import { SUMMARY_ORIGIN, buildSummary } from '../server/summary.js';
 import { aiName, ready } from '../server/ai.js';
 import { databasesReady } from '../server/reputation.js';
+import { keyStatus } from '../server/keys.js';
 import { aiLimit, aiUsed, getSettings, storeReady } from '../server/store.js';
 import { PROVIDERS, type Provider } from '../src/lib/types.js';
 
 /**
  * GET /api/status -> what is set up, today's AI use and the settings (so every screen uses the same ones).
  * ai / used / limit / model are for the AI picked in Settings; providers gives every AI (Claude, Gemini, Groq…).
+ * keys = 🗝️ every key on the server, set or not (never a value).
  */
 const isSummary = (req: Request) => { const u = new URL(req.url); return u.searchParams.has('summary') || u.pathname.replace(/\/$/, '').endsWith('/summary'); };
 
@@ -32,6 +34,6 @@ export async function GET(req: Request): Promise<Response> {
   const main = providers[settings.ai.provider];
   return json({
     ai: main.ready, store: storeReady(), model: aiName(settings.ai.provider, settings.ai), used: main.used, limit: main.limit,
-    providers, claude: providers.claude, gemini: providers.gemini, safeBrowsing: !!process.env.GOOGLE_SAFE_BROWSING_KEY, databases: databasesReady(), settings,
+    providers, claude: providers.claude, gemini: providers.gemini, safeBrowsing: !!process.env.GOOGLE_SAFE_BROWSING_KEY, databases: databasesReady(), keys: keyStatus(settings), settings,
   });
 }

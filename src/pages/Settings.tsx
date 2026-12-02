@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api, setCode } from '../lib/api';
 import { getPrefs, setPrefs, type DevicePrefs } from '../lib/history';
 import { deleteAllChecks } from '../lib/batch';
-import { DATABASES, PROVIDERS, modelFor, pickModel, providerOf, type AiMode, type AppSettings, type Effort, type ListEntry } from '../lib/types';
+import { DATABASES, PROVIDERS, modelFor, pickModel, providerOf, type AiMode, type AppSettings, type Effort, type KeyState, type ListEntry } from '../lib/types';
 import { DEFAULT_ZIP, zipState } from '../lib/place';
 import { refreshStatus, setStatusSettings, useStatus, useStatusError } from '../lib/useStatus';
 import { Field, Fold, Rail, Shell, Toggle, openFold, toast, Slide } from '../components/ui';
@@ -13,7 +13,7 @@ const MODES: { id: AiMode; name: string; hint: string }[] = [
   { id: 'always', name: 'Always', hint: 'Every check gets the AI’s opinion too (uses more AI checks).' },
   { id: 'never', name: 'Never', hint: 'Free checks only. Pictures and PDFs can’t be read without the AI, and no “Ask the AI” button.' },
 ];
-const SECTIONS = [['ai', '🤖 AI'], ['place', '📍 Your area'], ['checks', '🔎 Free checks'], ['pictures', '📷 Pictures'], ['saving', '⭐ Saving, bills & clean-up'], ['lists', '✅ Trusted & 🚫 Blocked'], ['device', '📱 This device']] as const;
+const SECTIONS = [['ai', '🤖 AI'], ['place', '📍 Your area'], ['checks', '🔎 Free checks'], ['pictures', '📷 Pictures'], ['saving', '⭐ Saving, bills & clean-up'], ['lists', '✅ Trusted & 🚫 Blocked'], ['keys', '🗝️ Keys on the server'], ['device', '📱 This device']] as const;
 
 /** 📍 Your ZIP code: saved when you leave the box or press Enter (5 digits). */
 function ZipBox({ zip, onSave }: { zip: string; onSave: (z: string) => void }) {
@@ -46,6 +46,12 @@ function Segmented<T extends string | number>({ value, options, onChange, label 
 /** Every section folds, and starts closed (owner's choice): tap its title to open it. */
 function Section({ id, title, subtitle, children }: { id: string; title: string; subtitle?: string; children: ReactNode }) {
   return <Fold id={id} title={title} subtitle={subtitle}>{children}</Fold>;
+}
+
+/** Opens a Settings section and scrolls to it. */
+function goTo(id: string) {
+  openFold({ id });
+  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
 }
 
 export function Settings() {
@@ -118,12 +124,13 @@ export function Settings() {
         </ul>
       )}
       <p className="text-xs text-stone-500">Keys stay in Vercel and are never shown here. Everything else is set on this page.</p>
+      <button className="btn w-full" onClick={() => goTo('keys')}>🗝️ Every key, with Get key links</button>
     </Rail>
   );
   const nav = (
     <Rail title="Sections">
       <nav className="flex flex-col">
-        {SECTIONS.map(([id, name]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); openFold({ id }); setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }} className="rounded-lg px-2 py-1.5 text-sm font-semibold text-stone-600 hover:bg-white/80 hover:text-teal-800">{name}</a>)}
+        {SECTIONS.map(([id, name]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); goTo(id); }} className="rounded-lg px-2 py-1.5 text-sm font-semibold text-stone-600 hover:bg-white/80 hover:text-teal-800">{name}</a>)}
       </nav>
     </Rail>
   );
@@ -240,7 +247,7 @@ export function Settings() {
             <Field label="How new a website is" hint="Brand-new websites are a strong scam sign. Turn off for slightly faster checks.">
               <Toggle on={cfg.checks.websiteAge} label="How new a website is" onChange={(v) => set('checks', { websiteAge: v })} />
             </Field>
-            <Field label="🛡️ Safety databases" hint="Lists of known scam links, websites, numbers and email addresses. Free checks (never the AI): links are only looked up, never opened. Each one needs its own free key in Vercel, except the first two.">
+            <Field label="🛡️ Safety databases" hint="Lists of known scam links, websites, numbers and email addresses. Free checks (never the AI): links are only looked up, never opened. Each one needs its own free key in Vercel, except the first two (see 🗝️ Keys on the server).">
               <Toggle on={cfg.checks.databases !== false} label="Safety databases" onChange={(v) => set('checks', { databases: v })} />
             </Field>
             <ul className="space-y-1.5 text-sm" aria-label="Safety databases set up">
@@ -249,11 +256,12 @@ export function Settings() {
                 return (
                   <li key={d.id} className="flex gap-2">
                     <span className={ok ? 'text-emerald-600' : 'text-stone-400'} aria-hidden="true">{ok ? '●' : '○'}</span>
-                    <span className="min-w-0"><span className="font-semibold text-stone-800">{d.name}</span><span className="block break-words text-xs text-stone-500">{ok ? 'On' : 'Not set'} · {d.checks}{d.env.length ? ` · ${d.env.join(' + ')}${d.keyless ? ' (optional)' : ''}` : ' · no key needed'}</span></span>
+                    <span className="min-w-0"><span className="font-semibold text-stone-800">{d.name}</span><span className="block break-words text-xs text-stone-500">{ok ? 'On' : 'No key yet'} · {d.checks}</span></span>
                   </li>
                 );
               })}
             </ul>
+            <button className="btn w-full sm:w-auto" onClick={() => goTo('keys')}>🗝️ Keys and Get key links</button>
             <Field label="Remember results" hint="The same message checked again is answered at once and free (no AI credit).">
               <select className="input" value={cfg.checks.rememberDays} onChange={(e) => set('checks', { rememberDays: Number(e.target.value) })} aria-label="Remember results">
                 {[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d === 1 ? '1 day' : `${d} days`}</option>)}
@@ -304,6 +312,11 @@ export function Settings() {
 
       <ListsCard />
 
+      <Section id="keys" title="🗝️ Keys on the server" subtitle={keysLine(st?.keys)}>
+        <p className="text-xs text-stone-500">Every key the server can use, and whether it’s there. The keys themselves stay in Vercel and are never shown. To add one: Vercel → your project → <b>Settings → Environment Variables</b> → add the name shown in grey with your key → Save, then <b>Deployments → ⋯ → Redeploy</b>.</p>
+        {st?.keys ? <KeyRows keys={st.keys} /> : <p className="text-sm text-stone-500">{stErr || <><span className="spinner" /> Loading…</>}</p>}
+      </Section>
+
       <Section id="device" title="📱 This device" subtitle="Only on this phone or computer">
         <div className="space-y-1.5">
           <Field label="Look" hint="Also the ☀️/🌙 button at the top.">{null}</Field>
@@ -324,6 +337,43 @@ export function Settings() {
         </Field>
       </Section>
     </Shell>
+  );
+}
+
+/** "12 of 16 set up · 1 needed is missing" */
+function keysLine(keys?: KeyState[]): string {
+  if (!keys) return 'What each key is for, and where to get it';
+  const missing = keys.filter((k) => !k.set && !k.optional).length;
+  return `${keys.filter((k) => k.set).length} of ${keys.length} set up${missing ? ` · ${missing} needed ${missing === 1 ? 'is' : 'are'} missing` : ''}`;
+}
+
+const KEY_BADGE = {
+  set: ['✓ Set up', 'border-emerald-200 bg-emerald-50 text-emerald-800'],
+  missing: ['○ Missing', 'border-amber-200 bg-amber-50 text-amber-800'],
+  optional: ['○ Optional', 'border-stone-200 bg-stone-100 text-stone-600'],
+} as const;
+
+/** 🗝️ One row per key: name, ✓ Set up / ○ Missing / ○ Optional, what it's for, the Vercel names, Get key. example = the Guide's (links do nothing). */
+export function KeyRows({ keys, example }: { keys: KeyState[]; example?: boolean }) {
+  return (
+    <ul className="divide-y divide-stone-200/80" aria-label="Keys on the server">
+      {keys.map((k) => {
+        const [badge, cls] = KEY_BADGE[k.set ? 'set' : k.optional ? 'optional' : 'missing'];
+        const link = k.link ?? 'Get key';
+        return (
+          <li key={k.name} className="flex items-start gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="text-sm font-semibold text-stone-800">{k.name}</span><span className={`chip ${cls}`}>{badge}</span></p>
+              <p className="mt-0.5 text-xs text-stone-500">{k.for}</p>
+              <p className="break-words font-mono text-[11px] text-stone-500">{k.env.join(' + ')}</p>
+            </div>
+            {!k.set && (example
+              ? <span className="btn shrink-0 px-3 py-1.5 text-xs" aria-hidden="true">{link}</span>
+              : <a className="btn shrink-0 px-3 py-1.5 text-xs" href={k.url} target="_blank" rel="noreferrer">{link}</a>)}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
